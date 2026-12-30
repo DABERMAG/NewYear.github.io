@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Роза для Майи</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>html,body{margin:0;height:100%;background:#04040c;overflow:hidden}canvas{width:100%;height:100%;object-fit:contain;display:block;touch-action:none}</style>
+</head>
+<body>
+<canvas id="c" aria-label="Синяя роза из букв. С Новым годом, Майя"></canvas>
+<script>
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand()}
+const cv=document.getElementById('c'),g=cv.getContext('2d'),make=()=>document.createElement('canvas');
+const small=make(),sg=small.getContext('2d'),mask=make(),mg=mask.getContext('2d'),sharp=make(),hg=sharp.getContext('2d'),glow=make(),lg=glow.getContext('2d');
+const CW=4,CH=6,W=520;let H,GW,GH,img,zb;
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const sm=(a,b,t)=>{const x=Math.min(1,Math.max(0,(t-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k;
+function resize(){
+  H=Math.max(780,Math.min(1150,Math.round(W*innerHeight/innerWidth)));
+  for(const c of [cv,mask,sharp]){c.width=W;c.height=H}
+  GW=W/CW;GH=Math.ceil(H/CH);small.width=GW;small.height=GH;glow.width=W/8;glow.height=Math.ceil(H/8);
+  img=sg.createImageData(GW,GH);zb=new Float32Array(GW*GH);
+  mg.font='bold 7px monospace';mg.textBaseline='top';mg.fillStyle='#fff';
+  for(let r=0;r<GH;r++)mg.fillText('rose '.repeat(40),-(r*3%5)*CW,r*CH);
+}
+// одна клетка: экранные координаты, глубина (больше = ближе), цвет
+function cell(x,y,d,r,gr,b){
+  const X=x/CW|0,Y=y/CH|0;if(X<0||Y<0||X>=GW||Y>=GH)return;
+  const i=Y*GW+X;if(d<=zb[i])return;zb[i]=d;
+  const p=i*4,a=img.data;a[p]=r;a[p+1]=gr;a[p+2]=b;a[p+3]=255;
+}
+let cam;
+function put(x,y,z,r,gr,b){ // y вверх по оси цветка равно z к зрителю
+  const x1=x*cam.cy+z*cam.sy,z1=z*cam.cy-x*cam.sy;
+  const y2=y*cam.cp-z1*cam.sp,z2=y*cam.sp+z1*cam.cp;
+  const f=cam.s*7/(7-z2);
+  cell(W/2+x1*f,cam.oy-y2*f,z2,r,gr,b);
+}
+// кольца лепестков: число, радиус, высота чаши, поворот
+const rings=[[5,1.12,.34,0],[5,.93,.5,.63],[4,.73,.62,.25],[4,.55,.72,1.05],[3,.39,.8,.4],[3,.25,.85,1.5],[2,.13,.86,.2]];
+function rose(o,sc,t){
+  // в местных осях: (a,b) - плоскость цветка, h - вдоль оси цветка
+  const tl=mix(.05,.3,o),ct=Math.cos(tl),st=Math.sin(tl);
+  rings.forEach(([n,R,Hh,off],k)=>{
+    for(let p=0;p<n;p++){
+      const az=6.283*p/n+off+(k>3?(1-o)*2:0),half=3.1416/n*1.3;
+      const rad=R*mix(.28,1,o)*sc,tall=mix(1.15-k*.03,Hh*1.2+.32,o)*sc,sway=Math.sin(t*2+p*2+k)*.025*(1-k/8);
+      for(let j=0;j<=70;j++){
+        const v=j/35-1,a=az+v*half,end=1-.34*v*v*v*v;
+        for(let i=0;i<=54;i++){
+          const u=i/54*end,lip=Math.max(0,u-.72)/.28;
+          const rr=rad*Math.pow(Math.sin(u*1.5708),.65)*(1+.14*lip*lip*o*(1-k/7)+sway*u)*(1+.05*v);
+          const h=tall*u*u-.13*lip*lip*o*(k<3?1:.3)*sc+p*.004;
+          const A=rr*Math.cos(a),B=rr*Math.sin(a);
+          const rim=sm(.74,1,i/54),side=sm(.86,1,Math.abs(v))*u;
+          const L=(.16+.84*u*u)*(.8+.28*Math.sin(a+.6))*(k%2?.88:1.05);
+          const hi=Math.min(1,rim*.8+side*.45)*(.55+.45*Math.sin(a*.5+1.2+k));
+          put(A,h*ct+B*st,h*st-B*ct,14*L+120*hi,45*L+185*hi,235*L+40*hi);
+        }
+      }
+    }
+  });
+}
+function stem(k,t){
+  for(let i=0;i<=200;i++){
+    const u=i/200*k,y=-.05-u*2.6,x=.09*Math.sin(u*3.5);
+    for(let j=-2;j<=2;j++)put(x+j*.014,y,j%2*.014,20,120+j*18,55);
+  }
+  for(const [at,dir] of [[.58,1],[.74,-1]]){
+    const s=sm(at,at+.3,k);if(!s)continue;
+    const bx=.09*Math.sin(at*3.5),by=-.05-at*2.6;
+    for(let i=0;i<=60;i++){
+      const u=i/60,w=.27*Math.pow(Math.sin(Math.PI*u),.75)*(1-.25*u)*s;
+      for(let j=-20;j<=20;j++){
+        const v=j/20,vein=Math.abs(v)<.08?1.7:(Math.abs(Math.sin(u*15-Math.abs(v)*4))<.22?1.3:1);
+        const L=(.45+.55*u)*vein;
+        put(bx+dir*u*.78*s,by+u*.22*s+v*w+Math.sin(t*1.5)*.03*u,dir*u*.3*s+.1*(1-v*v),22*L,155*L,75*L);
+      }
+    }
+  }
+}
+const petals=Array.from({length:14},()=>[rnd(),rnd(),rnd(),rnd()]);
+function drift(t){
+  if(t<5)return;
+  for(const [a,b,c,d] of petals){
+    const x=a*W+Math.sin(t*(1+c)+d*6)*22,y=((b*H+t*(22+30*c))%(H+40))-20,an=t*(1+d)+a*6,cs=Math.cos(an),sn=Math.sin(an);
+    for(let u=-9;u<=9;u+=2)for(let v=-6;v<=6;v+=2){
+      if((u/9)**2+(v/6)**2>1)continue;
+      const q=v*(.35+.65*Math.abs(Math.sin(t*2+c*6)));
+      cell(x+u*cs-q*sn,y+u*sn+q*cs,c>.5?2.5:-2.5,30+u*4,90+u*6,240);
+    }
+  }
+}
+const stars=Array.from({length:120},()=>[rnd(),rnd(),rnd()*6.28,1+rnd()*3]);
+function sky(t){
+  g.font='9px monospace';g.textAlign='center';
+  stars.forEach(([x,y,p,v],i)=>{
+    const tw=Math.abs(Math.sin(t*v*.6+p));
+    g.fillStyle=`rgba(210,230,255,${sm(0,2,t)*(.2+.8*tw)})`;
+    g.fillText(i%9?'.':tw>.6?'*':'+',x*W,y*H);
+  });
+  const m=(t%5)/1.2;
+  if(m<1)for(let i=0;i<16;i++){const q=m-i*.02;g.fillStyle=`rgba(255,255,255,${(1-i/16)*(1-m)})`;g.fillText(i?'·':'*',W*(1-q*.85),H*(.04+q*.2))}
+}
+// надпись из символов по своим точечным буквам 5x7
+const F={'С':'01111,10000,10000,10000,10000,10000,01111','Н':'10001,10001,10001,11111,10001,10001,10001',
+'О':'01110,10001,10001,10001,10001,10001,01110','В':'11110,10001,10001,11110,10001,10001,11110',
+'Ы':'10001,10001,10001,11101,10011,10011,11101','М':'10001,11011,10101,10101,10001,10001,10001',
+'Г':'11111,10000,10000,10000,10000,10000,10000','Д':'00110,01010,01010,01010,01010,11111,10001',
+'А':'01110,10001,10001,11111,10001,10001,10001','Й':'01010,10101,10011,10101,11001,10001,10001',
+'Я':'01111,10001,10001,01111,00101,01001,10001',',':'00000,00000,00000,00000,00000,00100,01000',' ':'000,000,000,000,000,000,000'};
+function caption(t){
+  g.font='bold 5px monospace';g.textAlign='left';
+  ['С НОВЫМ ГОДОМ,','МАЙЯ'].forEach((line,l)=>{
+    const rows=Array.from({length:7},(_,r)=>[...line].map(ch=>F[ch].split(',')[r]).join('0'));
+    const x0=(W-rows[0].length*3)/2,y0=H-86+l*36;
+    rows.forEach((row,r)=>[...row].forEach((bit,i)=>{
+      if(bit!=='1'||t<6+i*.025+l)return;
+      g.fillStyle=Math.sin(t*3-i*.15)>.9?'#fff':'#ffd98a';
+      g.fillText('#',x0+i*3,y0+r*4);
+    }));
+  });
+}
+let start=performance.now(),rot=0,pitch=.52,drag=null,x0=0,y0=0;
+function frame(now){
+  const t=(now-start)/1000,yaw=Math.sin(t*.45)*.25+rot,o=sm(2,7,t);
+  img.data.fill(0);zb.fill(-1e9);
+  cam={cy:Math.cos(yaw),sy:Math.sin(yaw),cp:Math.cos(pitch),sp:Math.sin(pitch),s:165,oy:H*.4+(1-o)*90};
+  if(t>.3){stem(sm(.3,3,t),t);rose(o,sm(.8,2.6,t),t)}
+  drift(t);
+  sg.putImageData(img,0,0);
+  hg.globalCompositeOperation='copy';hg.imageSmoothingEnabled=false;hg.drawImage(small,0,0,W,GH*CH);
+  hg.globalCompositeOperation='destination-in';hg.drawImage(mask,0,0);
+  lg.clearRect(0,0,glow.width,glow.height);lg.drawImage(sharp,0,0,glow.width,glow.height);
+  g.fillStyle='#04040c';g.fillRect(0,0,W,H);sky(t);
+  g.globalAlpha=.42;g.drawImage(small,0,0,W,GH*CH);g.globalAlpha=1;
+  g.drawImage(sharp,0,0);g.globalCompositeOperation='lighter';g.drawImage(sharp,0,0);
+  g.globalAlpha=.75;g.drawImage(glow,0,0,W,H);g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  caption(t);
+  requestAnimationFrame(frame);
+}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];x0=e.clientX;y0=e.clientY};
+cv.onpointermove=e=>{if(!drag)return;rot+=(e.clientX-drag[0])*.012;pitch=Math.max(0,Math.min(1.2,pitch+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]};
+cv.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-x0,e.clientY-y0)<6)start=performance.now();drag=null};
+cv.onpointercancel=()=>drag=null;
+if(tg&&tg.disableVerticalSwipes)tg.disableVerticalSwipes();
+addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
